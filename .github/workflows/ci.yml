@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+  pull_request:
   workflow_dispatch:
 
 concurrency:
@@ -32,7 +33,7 @@ jobs:
         # gh api repos/actions/setup-node/git/ref/tags/v4 | jq .object.sha
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af  # v4.1.0
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
 
       - name: Setup Bun

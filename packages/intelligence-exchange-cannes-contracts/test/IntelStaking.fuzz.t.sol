@@ -55,7 +55,7 @@ contract IntelStakingFuzzTest is Test {
         token.transfer(staker, amount);
 
         uint256 stakerBalanceBefore = token.balanceOf(staker);
-        (uint256 stakerStakeBefore,,,,,,, ) = staking.stakers(staker);
+        (uint256 stakerStakeBefore,,,,,,,,,, ) = staking.stakers(staker);
 
         vm.prank(staker);
         token.approve(address(staking), amount);
@@ -64,7 +64,7 @@ contract IntelStakingFuzzTest is Test {
         staking.stake(amount);
 
         assertEq(token.balanceOf(staker), stakerBalanceBefore - amount);
-        (uint256 stakerStakeAfter,,,,,,, ) = staking.stakers(staker);
+        (uint256 stakerStakeAfter,,,,,,,,,, ) = staking.stakers(staker);
         assertEq(stakerStakeAfter, stakerStakeBefore + amount);
     }
 
@@ -92,17 +92,17 @@ contract IntelStakingFuzzTest is Test {
             uint256 amount = amounts[i] % (INITIAL_SUPPLY / 5);
             if (amount == 0) continue;
 
-            (uint256 stakerStakeBefore,,,,,,, ) = staking.stakers(staker);
+            (uint256 stakerStakeBefore,,,,,,,,,, ) = staking.stakers(staker);
 
             vm.prank(staker);
             staking.stake(amount);
 
-            (uint256 stakerStakeAfter,,,,,,, ) = staking.stakers(staker);
+            (uint256 stakerStakeAfter,,,,,,,,,, ) = staking.stakers(staker);
             assertEq(stakerStakeAfter, stakerStakeBefore + amount);
             totalStaked += amount;
         }
 
-        (uint256 finalStake,,,,,,, ) = staking.stakers(staker);
+        (uint256 finalStake,,,,,,,,,, ) = staking.stakers(staker);
         assertEq(finalStake, totalStaked);
     }
 
@@ -130,15 +130,15 @@ contract IntelStakingFuzzTest is Test {
         // Warp past cooldown
         skip(COOLDOWN + 1);
 
-        (uint256 stakerStakeBefore,,,,,,, ) = staking.stakers(staker);
+        (uint256 stakerStakeBefore,,,,,,,,,, ) = staking.stakers(staker);
 
         vm.prank(staker);
         staking.requestUnstake(unstakeAmount);
 
         // Check that unstake is pending
-        (,,,,uint256 pendingUnstake,,,) = staking.stakers(staker);
+        (,,uint256 pendingUnstake,,,,,,,,) = staking.stakers(staker);
         assertEq(pendingUnstake, unstakeAmount);
-        (uint256 stakerStakeAfter,,,,,,, ) = staking.stakers(staker);
+        (uint256 stakerStakeAfter,,,,,,,,,, ) = staking.stakers(staker);
         assertEq(stakerStakeAfter, stakerStakeBefore - unstakeAmount);
     }
 
@@ -188,10 +188,13 @@ contract IntelStakingFuzzTest is Test {
         vm.prank(staker);
         staking.stake(stakeAmount);
 
-        // Don't warp - still in cooldown
+        vm.prank(staker);
+        staking.requestUnstake(unstakeAmount);
+
+        // The cooldown applies to withdrawal, not the request.
         vm.prank(staker);
         vm.expectRevert();
-        staking.requestUnstake(unstakeAmount);
+        staking.unstake();
     }
 
     // ─── Fuzz: Yield Operations ───────────────────────────────────────────────
@@ -203,6 +206,9 @@ contract IntelStakingFuzzTest is Test {
 
         uint256 yieldPoolBefore = staking.pendingYieldPool();
 
+        token.transfer(operator, yieldAmount);
+        vm.prank(operator);
+        token.approve(address(staking), yieldAmount);
         vm.prank(operator);
         staking.depositYield(yieldAmount);
 
@@ -214,11 +220,12 @@ contract IntelStakingFuzzTest is Test {
     /// @param yieldAmount Amount of yield to deposit
     /// @param seed Random seed for address generation
     function testFuzz_claimYield(uint256 stakeAmount, uint256 yieldAmount, uint256 seed) public {
-        vm.assume(stakeAmount > 0 && stakeAmount <= INITIAL_SUPPLY);
-        vm.assume(yieldAmount > 0 && yieldAmount <= INITIAL_SUPPLY);
+        stakeAmount = bound(stakeAmount, 1, INITIAL_SUPPLY / 2);
+        uint256 maxYield = (uint256(type(uint128).max) * stakeAmount) / 1e36;
+        yieldAmount = bound(yieldAmount, 2, maxYield < INITIAL_SUPPLY / 2 ? maxYield : INITIAL_SUPPLY / 2);
 
         address staker = address(uint160(seed));
-        vm.assume(staker != address(0));
+        vm.assume(staker != address(0) && staker != owner && staker != address(staking) && staker != address(token));
 
         token.transfer(staker, stakeAmount);
 
@@ -318,7 +325,7 @@ contract IntelStakingFuzzTest is Test {
 
             totalStaked += amount;
 
-            (uint256 stakerStaked,,,,,,, ) = staking.stakers(stakers[i]);
+            (uint256 stakerStaked,,,,,,,,,, ) = staking.stakers(stakers[i]);
             assertEq(stakerStaked, amount);
         }
 
