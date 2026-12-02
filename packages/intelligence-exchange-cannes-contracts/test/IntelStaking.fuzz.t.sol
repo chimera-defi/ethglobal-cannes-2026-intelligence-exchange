@@ -49,7 +49,7 @@ contract IntelStakingFuzzTest is Test {
         vm.assume(amount > 0 && amount <= INITIAL_SUPPLY);
 
         address staker = address(uint160(seed));
-        vm.assume(staker != address(0));
+        vm.assume(staker != address(0) && staker != address(staking));
 
         // Transfer tokens to staker
         token.transfer(staker, amount);
