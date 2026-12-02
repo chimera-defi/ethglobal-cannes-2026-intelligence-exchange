@@ -16,6 +16,7 @@ paths = [
     '''docs/.*''',
     '''spec/.*''',
     '''x-ray/.*''',
+    '''packages/[^/]+/lib/forge-std/.*''',
     '''output/.*''',
 ]
 
