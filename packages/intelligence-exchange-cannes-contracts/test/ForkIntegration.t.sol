@@ -69,10 +69,11 @@ contract ForkIntegration is Test {
     uint256 public constant MINT_INITIAL_TWAP = 0.001e18;
 
     function setUp() public {
-        // Create mainnet fork
-        string memory rpcUrl = "https://ethereum.publicnode.com";
-        vm.createFork(rpcUrl);
-        vm.selectFork(vm.activeFork());
+        // Needs a mainnet fork supplied by the runner (`make demo-fork` passes --fork-url).
+        // Without one (plain `forge test`, CI) skip instead of failing in setUp.
+        try vm.activeFork() returns (uint256) {} catch {
+            vm.skip(true);
+        }
 
         // Setup test accounts
         deployer = address(this);
