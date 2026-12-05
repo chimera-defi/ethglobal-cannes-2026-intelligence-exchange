@@ -27,6 +27,7 @@ trap cleanup EXIT
 
 compose() {
   COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME}" \
+  POSTGRES_USER=iex POSTGRES_DB=iex_cannes \
   POSTGRES_PORT="${POSTGRES_PORT}" \
   REDIS_PORT="${REDIS_PORT}" \
   POSTGRES_PASSWORD="${POSTGRES_PASSWORD}" \
@@ -124,7 +125,7 @@ else
   exit 1
 fi
 
-network_name="${COMPOSE_PROJECT_NAME}_default"
+network_name="${COMPOSE_PROJECT_NAME}_backend"
 
 postgres_wrong_output="$(docker run --rm --network "${network_name}" -e PGPASSWORD=wrong-password postgres:16-alpine psql -h postgres -U iex -d iex_cannes -tAc "select 1" 2>&1 || true)"
 if grep -Fq "password authentication failed" <<< "${postgres_wrong_output}"; then
