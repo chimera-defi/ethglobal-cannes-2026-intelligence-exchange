@@ -19,6 +19,36 @@ jobs:
     name: Validate
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      DATABASE_URL: postgres://iex:iex_ci_only@127.0.0.1:15432/iex_cannes
+      REDIS_URL: redis://127.0.0.1:16379
+      POSTGRES_USER: iex # Also used by the Compose infra security tests.
+      # Public Anvil fixture for signing acceptance-test attestations only.
+      BROKER_ATTESTOR_PRIVATE_KEY: '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80'
+    services:
+      # Separate loopback ports leave the Compose infra security tests' ports free.
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: iex
+          POSTGRES_PASSWORD: iex_ci_only
+          POSTGRES_DB: iex_cannes
+        ports:
+          - '127.0.0.1:15432:5432'
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U iex -d iex_cannes"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - '127.0.0.1:16379:6379'
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - name: Checkout
         # SECURITY: SHA-pinned to prevent tag-swapping supply-chain attacks (CSO-003).
