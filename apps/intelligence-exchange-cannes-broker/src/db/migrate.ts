@@ -271,6 +271,7 @@ export async function migrate() {
       agentbook_registered_at TIMESTAMPTZ,
       accepted_count INTEGER NOT NULL DEFAULT 0,
       avg_score NUMERIC(5,2) NOT NULL DEFAULT 0,
+      consecutive_accepts INTEGER NOT NULL DEFAULT 0,
       registered_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
@@ -390,6 +391,7 @@ export async function migrate() {
   await sql`ALTER TABLE agent_identities ADD COLUMN IF NOT EXISTS registration_tx_hash TEXT`;
   await sql`ALTER TABLE agent_identities ADD COLUMN IF NOT EXISTS agentbook_human_id TEXT`;
   await sql`ALTER TABLE agent_identities ADD COLUMN IF NOT EXISTS agentbook_registered_at TIMESTAMPTZ`;
+  await sql`ALTER TABLE agent_identities ADD COLUMN IF NOT EXISTS consecutive_accepts INTEGER NOT NULL DEFAULT 0`;
 
   await sql`ALTER TABLE agent_authorizations ADD COLUMN IF NOT EXISTS agentbook_human_id TEXT`;
   await sql`ALTER TABLE agent_authorizations ADD COLUMN IF NOT EXISTS agentbook_registered_at TIMESTAMPTZ`;

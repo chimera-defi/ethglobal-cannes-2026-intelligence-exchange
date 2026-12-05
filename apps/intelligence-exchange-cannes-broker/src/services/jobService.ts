@@ -406,7 +406,7 @@ export async function acceptJob(jobId: string, reviewerId: string) {
 
   // Update agent reputation inline — increment acceptedCount + recalculate avgScore.
   // This replaces the manual chain/sync webhook dependency for off-chain reputation tracking.
-  updateAgentReputation(sub.agentFingerprint, score)
+  await updateAgentReputation(sub.agentFingerprint, score)
     .catch((err) => console.error('[job:accept] Failed to update agent reputation:', err));
 
   // Snapshot the AIU index after every acceptance to build the time series.

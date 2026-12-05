@@ -14,7 +14,7 @@
 ```bash
 # Before fix: Attacker could forge attestations
 # Anvil account #0 is publicly known
-PRIVATE_KEY="0x59c6995e998f97a5a0044976f5d6f5f45e26d4e9f8f6b0c27a8c34f6f14e4a72"
+PRIVATE_KEY="0x59c6995e998f97a5..."
 # Attacker signs fake attestation for any job
 # System accepts it as valid broker signature
 ```

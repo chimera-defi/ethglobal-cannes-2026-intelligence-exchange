@@ -19,6 +19,12 @@ paths = [
     '''packages/[^/]+/lib/forge-std/.*''',
     '''output/.*''',
 ]
+regexTarget = "match"
+regexes = [
+    # Exact values only: public Anvil test keys, variants used in tests, and example hashes in AGENTS.md.
+    '''(?i)0x(3c44cdddb6a900fa2b585dd299e03d12fa4293bcdf54f3cf0a1d7f44eabf0ab4|586e156c5cc8c70302e3e2e75ac41a0adaaf4dc52b7c895596078a1b32673815|59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d|59c6995e998f97a5a0044976f5d6f5f45e26d4e9f8f6b0c27a8c34f6f14e4a71|7ddbcd75551f35ec89f7745ae3f12ce6ef2e4a997b93a36b569b221f184f0820|8b3a350cf5c34c9194ca3ab0d454ef1d511f3f840f2f2ad0f43fc9b4f7f9f1d2|a500859254328ac692cc9206edc6beb2633f33aee11b6ab21a6c920cd5e9a976|ac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80)\b''',
+    '''\$\{DEFAULT_ANVIL_PRIVATE_KEY''',
+]
 
 # Custom rules for Ethereum and common secrets
 [[rules]]

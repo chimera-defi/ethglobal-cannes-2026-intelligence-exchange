@@ -257,8 +257,10 @@ export async function settleAcceptedJobCredits(input: {
   const posterStats = await db.execute(sql`
     SELECT
       COUNT(*) as total,
-      SUM(CASE WHEN status IN ('accepted', 'settled', 'completed') THEN 1 ELSE 0 END) as accepted
-    FROM jobs WHERE poster_id = ${reserve.posterId}
+      SUM(CASE WHEN jobs.status IN ('accepted', 'settled', 'completed') THEN 1 ELSE 0 END) as accepted
+    FROM jobs
+    JOIN ideas ON ideas.idea_id = jobs.idea_id
+    WHERE ideas.poster_id = ${reserve.posterId}
   `);
   const total = Number(posterStats[0]?.total ?? 0);
   const accepted = Number(posterStats[0]?.accepted ?? 0);

@@ -7,7 +7,7 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "demo:intel:actors": "npx tsx src/demo-actors.ts"
+    "demo:intel:actors": "bun run src/demo-actors.ts"
   },
   "devDependencies": {
     "typescript": "^5.4.5"
