@@ -15,7 +15,7 @@ fi
 # Check 2: Verify no hardcoded private keys
 echo ""
 echo "📍 Check 2: Hardcoded private keys in source"
-if grep -r "0x59c6995e998f97a5a0044976f5d6f5f45e26d4e9f8f6b0c27a8c34f6f14e4a72" apps/intelligence-exchange-cannes-broker/src --include="*.ts"; then
+if grep -r "0x59c6995e998f97a5" apps/intelligence-exchange-cannes-broker/src --include="*.ts"; then
   echo "❌ FAIL: Hardcoded Anvil private key found in source"
 else
   echo "✅ PASS: No hardcoded private keys in source"

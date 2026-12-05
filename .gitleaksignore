@@ -1,5 +1,0 @@
-# The broker attestor key that used to be hardcoded, quoted in these files only. Anywhere else it is still flagged.
-ADVERSARIAL_SECURITY_REVIEW.md:ethereum-private-key:17
-ADVERSARIAL_SECURITY_REVIEW.md:generic-api-key:17
-scripts/security-check.sh:ethereum-private-key:18
-security-audit-findings.md:ethereum-private-key:42
