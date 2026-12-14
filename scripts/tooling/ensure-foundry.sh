@@ -3,6 +3,8 @@ set -euo pipefail
 
 FOUNDRY_DIR="${FOUNDRY_DIR:-$HOME/.foundry}"
 FOUNDRY_BIN_DIR="${FOUNDRY_BIN_DIR:-$FOUNDRY_DIR/bin}"
+# The installer falls back to XDG_CONFIG_HOME, which GitHub runners set; pass the folder this script checks.
+export FOUNDRY_DIR
 
 if [[ -x "${FOUNDRY_BIN_DIR}/forge" && -x "${FOUNDRY_BIN_DIR}/anvil" && -x "${FOUNDRY_BIN_DIR}/cast" ]]; then
   exit 0

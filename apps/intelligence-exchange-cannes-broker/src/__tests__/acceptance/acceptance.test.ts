@@ -583,6 +583,13 @@ describe('spec-compliance acceptance', () => {
     expect(jobAfterAccept.status).toBe(200);
     expect(jobAfterAccept.data.job.status).toBe('accepted');
 
+    const reputationAfterAccept = await api<{ acceptedCount: number; avgScore: string }>(
+      workerClient, 'GET', `/v1/cannes/workers/${workerFingerprint}/reputation`,
+    );
+    expect(reputationAfterAccept.status).toBe(200);
+    expect(reputationAfterAccept.data.acceptedCount).toBe(1);
+    expect(Number(reputationAfterAccept.data.avgScore)).toBe(acceptRes.data.attestation.score);
+
     const releaseRes = await api<{ sync: { eventType: string } }>(posterClient, 'POST', '/v1/cannes/chain/sync', {
       eventType: 'milestone_released',
       txHash: txHash('4'),
@@ -619,6 +626,7 @@ describe('spec-compliance acceptance', () => {
     expect(reputationAfterAttestation.status).toBe(200);
     expect(reputationAfterAttestation.data.acceptedCount).toBe(1);
     expect(Number(reputationAfterAttestation.data.avgScore)).toBeGreaterThan(0);
+    expect(reputationAfterAttestation.data.avgScore).toBe(reputationAfterAccept.data.avgScore);
     expect(reputationAfterAttestation.data.onChainTokenId).toBe(8004);
   });
 

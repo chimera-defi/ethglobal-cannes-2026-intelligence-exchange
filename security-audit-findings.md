@@ -39,7 +39,7 @@
 ```typescript
 export function getBrokerAttestorAccount() {
   const privateKey = (process.env.BROKER_ATTESTOR_PRIVATE_KEY ??
-    '0x59c6995e998f97a5a0044976f5d6f5f45e26d4e9f8f6b0c27a8c34f6f14e4a72') as `0x${string}`;
+    '0x59c6995e998f97a5...') as `0x${string}`;
   return privateKeyToAccount(privateKey);
 }
 ```

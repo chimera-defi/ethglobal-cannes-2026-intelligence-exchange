@@ -280,15 +280,7 @@ export async function syncAcceptedSubmissionAttestation(input: ChainReceiptSync)
   const [identity] = await db.select().from(agentIdentities).where(eq(agentIdentities.fingerprint, payload.agentFingerprint));
   if (!identity) throw httpError('Agent identity not found', 404, 'AGENT_IDENTITY_NOT_FOUND');
 
-  const nextAcceptedCount = (identity.acceptedCount ?? 0) + 1;
-  const cumulativeScore = (Number(identity.avgScore) * (identity.acceptedCount ?? 0)) + payload.score;
-  const nextAvgScore = cumulativeScore / nextAcceptedCount;
-
-  await db.update(agentIdentities).set({
-    acceptedCount: nextAcceptedCount,
-    avgScore: nextAvgScore.toFixed(2),
-  }).where(eq(agentIdentities.fingerprint, payload.agentFingerprint));
-
+  // Acceptance already updates local reputation. Sync only records the chain receipt.
   return sync;
 }
 
