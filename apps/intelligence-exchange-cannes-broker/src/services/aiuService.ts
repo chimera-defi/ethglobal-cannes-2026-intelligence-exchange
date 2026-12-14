@@ -74,12 +74,12 @@ export async function computeAIUIndex() {
   // Fetch.ai-inspired availability signal: workers with low unclaim rates earn up to +20% on AIU contribution
   const availabilityRows = await db.execute(sql`
     SELECT
-      active_claim_worker_id AS worker,
+      claimed_by AS worker,
       COUNT(*) AS total_claimed,
-      SUM(CASE WHEN status = 'queued' AND active_claim_worker_id IS NOT NULL THEN 1 ELSE 0 END) AS unclaimed
+      SUM(CASE WHEN status = 'open' AND claimed_by IS NOT NULL THEN 1 ELSE 0 END) AS unclaimed
     FROM jobs
-    WHERE active_claim_worker_id IS NOT NULL
-    GROUP BY active_claim_worker_id
+    WHERE claimed_by IS NOT NULL
+    GROUP BY claimed_by
   `);
   const workerAvailability = new Map<string, number>();
   for (const row of availabilityRows as unknown as Array<{ worker: string; total_claimed: string; unclaimed: string }>) {
