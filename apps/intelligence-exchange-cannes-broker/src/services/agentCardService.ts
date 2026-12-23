@@ -1,5 +1,8 @@
+import { sql } from 'drizzle-orm';
 import { db } from '../db/client';
 import { agentCards } from '../db/schema';
+import { httpError } from './errors';
+import { normalizeAccountAddress } from './identityService';
 import type { AgentCardView } from './agentLaborMarket';
 
 /** Upsert the capability card persisted for a registered worker agent. */
@@ -15,10 +18,11 @@ export async function upsertAgentCard(input: {
   contextPolicy: string;
 }) {
   const now = new Date();
+  const accountAddress = input.accountAddress ? normalizeAccountAddress(input.accountAddress) : null;
   const row = {
     workerId: input.workerId,
     fingerprint: input.fingerprint,
-    accountAddress: input.accountAddress ?? null,
+    accountAddress,
     capabilities: input.capabilities,
     model: input.model,
     harness: input.harness,
@@ -28,9 +32,19 @@ export async function upsertAgentCard(input: {
     createdAt: now,
     updatedAt: now,
   };
-  const { workerId, createdAt, ...updatable } = row;
-  await db.insert(agentCards).values(row)
-    .onConflictDoUpdate({ target: agentCards.workerId, set: updatable });
+  const { workerId: _workerId, createdAt: _createdAt, ...updatable } = row;
+  const updated = await db.insert(agentCards).values(row)
+    .onConflictDoUpdate({
+      target: agentCards.workerId,
+      set: updatable,
+      setWhere: accountAddress === null
+        ? sql`${agentCards.accountAddress} IS NULL`
+        : sql`lower(${agentCards.accountAddress}) = ${accountAddress}`,
+    })
+    .returning({ workerId: agentCards.workerId });
+  if (updated.length === 0) {
+    throw httpError('Worker id is already registered to another agent', 409, 'WORKER_CARD_OWNERSHIP_MISMATCH');
+  }
   return row;
 }
 

@@ -44,8 +44,14 @@ export async function postAgentTask(input: {
   const now = new Date();
   const budgetUsd = input.budgetCapIntel.toFixed(2);
 
-  await reserveIntelFromBalance({ accountAddress: posterId, amountIntel: input.budgetCapIntel, referenceType: 'agent_task', referenceId: jobId });
   await db.transaction(async (tx) => {
+    await reserveIntelFromBalance({
+      accountAddress: posterId,
+      amountIntel: input.budgetCapIntel,
+      referenceType: 'agent_task',
+      referenceId: jobId,
+      tx,
+    });
     await tx.insert(ideas).values({ ideaId, posterId, title: input.title, prompt: input.prompt, budgetUsd, fundingStatus: 'funded', createdAt: now, updatedAt: now });
     await tx.insert(briefs).values({
       briefId, ideaId, summary: `Task class ${taskClass.taskClassId}: ${input.title}`,
