@@ -104,41 +104,58 @@ The protocol is live and functional end-to-end. Phase 1 is open for early partic
 
 ### Prerequisites
 
-- Node.js 20+ · `bun` · `pnpm` (via corepack)
-- Postgres + Redis running locally
+- Node.js 22.13+, Bun and Corepack with pnpm 11.0.8
+- Docker with Compose for `make dev`, or existing Postgres and Redis services for the direct commands below
 
-### Quick Start
+### Quick Start with Docker
 
-```bash
-cp apps/intelligence-exchange-cannes-broker/.env.example apps/intelligence-exchange-cannes-broker/.env
-# Edit .env: DATABASE_URL, REDIS_URL, VITE_* contract addresses
-
-cd apps/intelligence-exchange-cannes-broker
-bun run src/db/migrate.ts
-bun run src/index.ts          # broker on :3100
-
-cd ../intelligence-exchange-cannes-web
-bun run dev                   # web on :3000
-```
-
-To serve behind Caddy (mirrors production):
+Run from the repository root with `pnpm` on `PATH`. Set `POSTGRES_USER=iex`
+in the root `.env` or export it in your shell to match the default database
+URL. If you choose a different database user, update `DATABASE_URL` too.
 
 ```bash
-cd apps/intelligence-exchange-cannes-web && bun run build
-sudo caddy start --config infra/caddy/Caddyfile
+make dev
 ```
 
-`make dev` automatically:
+The launcher installs dependencies if `node_modules` is missing and performs
+the following steps.
+
 - Loads `.env` for port configuration
 - Uses either `docker compose` or `docker-compose` (whichever is installed)
 - Starts Postgres and Redis via Docker
 - Binds Postgres/Redis to `127.0.0.1` only (not LAN-exposed)
 - Requires Redis authentication using `REDIS_PASSWORD`
-- Runs database migrations and seeds demo data
-- Starts the broker API on `PORT` from `.env` (default: 3101)
-- Starts the web frontend on port 3100
+- Runs database migrations and attempts to seed demo data
+- Starts the broker API on `PORT` or `BROKER_PORT` (default 3001)
+- Starts the web frontend on `WEB_PORT`, or the first free port among 3000, 3100 and 3200
 
-Access the app at **http://localhost:3100** (or the port printed at startup).
+Access the app at the URL printed at startup (default **http://localhost:3100** when that port is free).
+
+### Using existing Postgres and Redis services
+
+Run `corepack pnpm install` from the repository root. Set `DATABASE_URL`
+and `REDIS_URL` for the broker, then start each process in a separate
+terminal from the repository root. The broker runs migrations on startup.
+
+```bash
+# Terminal 1
+cd apps/intelligence-exchange-cannes-broker
+bun run src/index.ts          # default port 3001
+```
+
+```bash
+# Terminal 2
+cd apps/intelligence-exchange-cannes-web
+bun run dev                   # default port 3100
+```
+
+If you change the broker port, set `VITE_DEV_PROXY_TARGET` to its URL in
+the web terminal. Set any `VITE_*` contract addresses in the web environment.
+
+To build the frontend for Caddy, run
+`corepack pnpm --filter intelligence-exchange-cannes-web build` from the
+repository root. Before starting Caddy, adapt the site address, static root
+and broker upstream in a local copy of `infra/caddy/Caddyfile` for your host.
 
 ### Cloudflare Tunnel (Public HTTPS URL)
 
@@ -158,7 +175,7 @@ If you prefer to run each service in a separate terminal:
 
 ```bash
 # Terminal 1: Infrastructure (reads POSTGRES_PORT and REDIS_PORT from .env)
-POSTGRES_PORT=55432 REDIS_PORT=56379 \
+POSTGRES_USER=iex POSTGRES_PORT=55432 REDIS_PORT=56379 \
 POSTGRES_PASSWORD=change-this-postgres-password \
 REDIS_PASSWORD=change-this-redis-password \
 ./scripts/tooling/docker-compose.sh up -d
@@ -216,7 +233,8 @@ make screenshots       # Update screenshots (requires running stack)
 make validate
 ```
 
-This runs: typecheck → build → test → acceptance tests
+The `validate:all` script runs tooling setup, type checks, the build, tests,
+acceptance tests and the CI infrastructure checks.
 
 Infra hardening regression checks are run by:
 - `make test-infra-security` (local)
