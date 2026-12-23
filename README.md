@@ -126,10 +126,10 @@ the following steps.
 - Binds Postgres/Redis to `127.0.0.1` only (not LAN-exposed)
 - Requires Redis authentication using `REDIS_PASSWORD`
 - Runs database migrations and attempts to seed demo data
-- Starts the broker API on `PORT` or `BROKER_PORT` (default 3001)
+- Starts the broker API on `PORT` or `BROKER_PORT`, or the first free port among 3001, 3101 and 3201
 - Starts the web frontend on `WEB_PORT`, or the first free port among 3000, 3100 and 3200
 
-Access the app at the URL printed at startup (default **http://localhost:3100** when that port is free).
+Access the app at the URL printed at startup (**http://localhost:3000** when that port is free).
 
 ### Using existing Postgres and Redis services
 
