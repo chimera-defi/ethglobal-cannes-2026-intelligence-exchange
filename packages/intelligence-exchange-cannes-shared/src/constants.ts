@@ -21,6 +21,27 @@ export const DOSSIER_MAX_SIZE_BYTES = 10 * 1024 * 1024;
 // Milestone order for generated briefs
 export const MILESTONE_ORDER = ['brief', 'tasks', 'scaffold', 'review'] as const;
 
+// ─── Agent Labor Market: Task-Class Registry ─────────────────────────────────
+// A task class is the deterministic matching contract: the capabilities a worker
+// card must declare and the acceptance check. S1 ships exactly one class.
+export const TASK_CLASS_IDS = ['fix-failing-test'] as const;
+export type TaskClassId = typeof TASK_CLASS_IDS[number];
+export type AcceptanceCheck = { type: 'test_command'; command: string };
+export type TaskClassDefinition = {
+  taskClassId: TaskClassId;
+  title: string;
+  requiredCapabilities: string[];
+  acceptanceCheckType: AcceptanceCheck['type'];
+};
+export const TASK_CLASS_REGISTRY: Record<TaskClassId, TaskClassDefinition> = {
+  'fix-failing-test': {
+    taskClassId: 'fix-failing-test',
+    title: 'Fix a failing test',
+    requiredCapabilities: ['coding', 'fix-failing-test'],
+    acceptanceCheckType: 'test_command',
+  },
+};
+
 // Demo seed IDs (deterministic)
 export const DEMO_IDEA_ID = 'idea-demo-cannes-2026';
 export const DEMO_BUYER_ID = 'buyer-demo-100';

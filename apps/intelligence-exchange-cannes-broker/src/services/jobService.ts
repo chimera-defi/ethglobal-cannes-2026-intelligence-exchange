@@ -118,6 +118,10 @@ export async function claimJob(jobId: string, accountAddress: string, agentFinge
   if (!['queued', 'rework'].includes(job.status)) {
     throw httpError(`Job not claimable: status=${job.status}`, 409, 'JOB_NOT_CLAIMABLE');
   }
+  // Agent labor market: a poster agent may not claim its own task (worker != poster).
+  if (job.posterId && job.posterId.toLowerCase() === accountAddress.toLowerCase()) {
+    throw httpError('Poster cannot claim their own task', 403, 'WORKER_IS_POSTER');
+  }
 
   const claimId = randomUUID();
   const now = new Date();

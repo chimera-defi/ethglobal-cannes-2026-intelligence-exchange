@@ -46,6 +46,9 @@ export const agentAuthorizations = pgTable('agent_authorizations', {
   agentVersion: text('agent_version'),
   role: text('role').notNull(),
   permissionScope: jsonb('permission_scope').notNull().default([]),
+  // Budget-scoped, time-boxed agent posters (role "poster" + permission "post_task").
+  budgetScopeIntel: numeric('budget_scope_intel', { precision: 24, scale: 8 }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
   status: text('status').notNull().default('pending_registration'),
   onChainTokenId: integer('on_chain_token_id'),
   registrationTxHash: text('registration_tx_hash'),
@@ -106,6 +109,12 @@ export const jobs = pgTable('jobs', {
   ideaId: text('idea_id').notNull(),
   milestoneType: text('milestone_type').notNull(),
   budgetUsd: numeric('budget_usd', { precision: 10, scale: 2 }).notNull(),
+  // Agent labor market: acceptance check + poster identity (worker != poster).
+  taskClass: text('task_class'),
+  acceptanceCheck: jsonb('acceptance_check'),
+  posterId: text('poster_id'),
+  authorizationId: text('authorization_id'),
+  budgetCapIntel: numeric('budget_cap_intel', { precision: 24, scale: 8 }),
   status: text('status').notNull().default('created'),
   leaseExpiry: timestamp('lease_expiry', { withTimezone: true }),
   activeClaimId: text('active_claim_id'),
@@ -228,6 +237,22 @@ export const agentIdentities = pgTable('agent_identities', {
   consecutiveAccepts: integer('consecutive_accepts').notNull().default(0),
   registeredAt: timestamp('registered_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── Agent Cards (worker capability profile for task-class matching) ─────────
+
+export const agentCards = pgTable('agent_cards', {
+  workerId: text('worker_id').primaryKey(),
+  fingerprint: text('fingerprint').notNull(),
+  accountAddress: text('account_address'),
+  capabilities: jsonb('capabilities').notNull().default([]),
+  model: text('model').notNull(),
+  harness: text('harness').notNull(),
+  domain: text('domain').notNull(),
+  priceIntel: numeric('price_intel', { precision: 24, scale: 8 }).notNull().default('0'),
+  contextPolicy: text('context_policy').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const agentkitUsageCounters = pgTable('agentkit_usage_counters', {

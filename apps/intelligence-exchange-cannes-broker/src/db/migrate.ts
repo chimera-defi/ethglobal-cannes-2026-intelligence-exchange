@@ -393,6 +393,22 @@ export async function migrate() {
 
   await sql`ALTER TABLE agent_authorizations ADD COLUMN IF NOT EXISTS agentbook_human_id TEXT`;
   await sql`ALTER TABLE agent_authorizations ADD COLUMN IF NOT EXISTS agentbook_registered_at TIMESTAMPTZ`;
+  await sql`ALTER TABLE agent_authorizations ADD COLUMN IF NOT EXISTS budget_scope_intel NUMERIC(24,8)`;
+  await sql`ALTER TABLE agent_authorizations ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ`;
+  // Agent labor market: task-class fields on jobs.
+  await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS task_class TEXT`;
+  await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS acceptance_check JSONB`;
+  await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS poster_id TEXT`;
+  await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS authorization_id TEXT`;
+  await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS budget_cap_intel NUMERIC(24,8)`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS agent_cards (
+      worker_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, account_address TEXT,
+      capabilities JSONB NOT NULL DEFAULT '[]', model TEXT NOT NULL, harness TEXT NOT NULL,
+      domain TEXT NOT NULL, price_intel NUMERIC(24,8) NOT NULL DEFAULT 0, context_policy TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
 
   await sql`
     CREATE UNIQUE INDEX IF NOT EXISTS world_verifications_account_role_idx

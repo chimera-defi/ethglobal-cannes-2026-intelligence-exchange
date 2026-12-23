@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { aiuRouter } from './routes/aiu';
+import { agentTasksRouter } from './routes/agentTasks';
 import { agentkitRouter } from './routes/agentkit';
 import { arcRouter } from './routes/arc';
 import { authRouter } from './routes/auth';
@@ -97,6 +98,7 @@ app.route('/v1/cannes/jobs', jobsRouter);
 app.route('/v1/cannes/tokenomics', tokenomicsRouter);
 app.route('/v1/cannes/aiu', aiuRouter);
 app.route('/v1/cannes/workers', workersRouter);
+app.route('/v1/cannes/agent-tasks', agentTasksRouter);
 app.route('/v1/cannes/admin', adminRouter);
 
 // Error handler

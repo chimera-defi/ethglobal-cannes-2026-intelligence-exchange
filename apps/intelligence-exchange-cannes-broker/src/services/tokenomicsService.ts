@@ -96,7 +96,7 @@ export async function quoteStableMint(stableAmountUsd: number) {
   };
 }
 
-async function ensureTokenAccount(accountAddress: string) {
+export async function ensureTokenAccount(accountAddress: string) {
   const normalized = normalizeAccountAddress(accountAddress);
   await db.insert(tokenAccounts).values({
     accountAddress: normalized,
@@ -209,6 +209,43 @@ export async function mintAndReserveIdeaCredits(input: {
     effectivePriceUsdPerIntel: quote.effectivePriceUsdPerIntel,
     nextPriceUsdPerIntel: quote.nextPriceUsdPerIntel,
   };
+}
+
+/** Reserve INTEL for an agent task from a poster's prefunded balance
+ *  (intelBalance -> intelReserved), reusing the idea-reserve ledger pattern. */
+export async function reserveIntelFromBalance(input: {
+  accountAddress: string;
+  amountIntel: number;
+  referenceType: string;
+  referenceId: string;
+}) {
+  const amountIntel = round(Math.max(0, input.amountIntel), 8);
+  if (amountIntel <= 0) throw httpError('Reservation amount must be positive', 400, 'INVALID_RESERVE_AMOUNT');
+  const accountAddress = await ensureTokenAccount(input.accountAddress);
+  const [account] = await db.select().from(tokenAccounts).where(eq(tokenAccounts.accountAddress, accountAddress));
+  if (toNumber(account?.intelBalance, 0) + 1e-9 < amountIntel) {
+    throw httpError('Insufficient prefunded INTEL balance', 409, 'INTEL_BALANCE_INSUFFICIENT');
+  }
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    await tx.update(tokenAccounts).set({
+      intelBalance: sql`${tokenAccounts.intelBalance} - ${amountIntel}`,
+      intelReserved: sql`${tokenAccounts.intelReserved} + ${amountIntel}`,
+      updatedAt: now,
+    }).where(eq(tokenAccounts.accountAddress, accountAddress));
+    await tx.insert(tokenLedgerEntries).values({
+      entryId: randomUUID(),
+      accountAddress,
+      entryType: 'task_reserve',
+      deltaIntel: (-amountIntel).toFixed(8),
+      deltaStableUsd: '0',
+      referenceType: input.referenceType,
+      referenceId: input.referenceId,
+      metadata: { reason: 'agent_task_reserve' },
+      createdAt: now,
+    });
+  });
+  return { accountAddress, reservedIntel: amountIntel };
 }
 
 export async function settleAcceptedJobCredits(input: {
