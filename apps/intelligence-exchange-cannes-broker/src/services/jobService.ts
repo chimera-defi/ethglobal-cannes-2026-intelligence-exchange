@@ -1,9 +1,11 @@
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client';
-import { jobs, claims, submissions, ideas, briefs, milestones, agentSpendEvents, agentIdentities } from '../db/schema';
+import { jobs, claims, submissions, ideas, briefs, milestones, agentSpendEvents, agentIdentities, agentCards } from '../db/schema';
 import { scoreSubmission } from '../scoring/scorer';
 import {
   MILESTONE_ORDER,
+  TASK_CLASS_REGISTRY,
+  type TaskClassId,
   type JobResultSubmitRequest,
   type JobCreateRequest,
   type MilestoneType,
@@ -118,10 +120,36 @@ export async function claimJob(jobId: string, accountAddress: string, agentFinge
   if (!['queued', 'rework'].includes(job.status)) {
     throw httpError(`Job not claimable: status=${job.status}`, 409, 'JOB_NOT_CLAIMABLE');
   }
+  // Agent labor market: a poster agent may not claim its own task (worker != poster).
+  if (job.posterId && job.posterId.toLowerCase() === accountAddress.toLowerCase()) {
+    throw httpError('Poster cannot claim their own task', 403, 'WORKER_IS_POSTER');
+  }
+  // Task-class jobs: only an agent whose card declares every capability may claim.
+  if (job.taskClass) {
+    const required = TASK_CLASS_REGISTRY[job.taskClass as TaskClassId].requiredCapabilities;
+    const cards = await db.select().from(agentCards).where(and(
+      eq(agentCards.accountAddress, accountAddress.toLowerCase()),
+      eq(agentCards.fingerprint, agentFingerprint),
+    ));
+    if (!cards.some((card) => required.every((cap) => (card.capabilities as string[]).includes(cap)))) {
+      throw httpError('Agent card does not match this task class', 403, 'WORKER_NOT_ELIGIBLE');
+    }
+  }
 
   const claimId = randomUUID();
   const now = new Date();
   const expiresAt = new Date(now.getTime() + (45 * 60 * 1000));
+
+  // Take the lease first and conditionally, so two claimers cannot both win.
+  const leased = await db.update(jobs).set({
+    status: 'claimed',
+    activeClaimId: claimId,
+    activeClaimWorkerId: accountAddress,
+    leaseExpiry: expiresAt,
+    updatedAt: now,
+  }).where(and(eq(jobs.jobId, jobId), inArray(jobs.status, ['queued', 'rework'])))
+    .returning({ jobId: jobs.jobId });
+  if (!leased.length) throw httpError('Job was claimed by another worker', 409, 'JOB_NOT_CLAIMABLE');
 
   await db.insert(claims).values({
     claimId,
@@ -134,14 +162,6 @@ export async function claimJob(jobId: string, accountAddress: string, agentFinge
     expiresAt,
     status: 'active',
   });
-
-  await db.update(jobs).set({
-    status: 'claimed',
-    activeClaimId: claimId,
-    activeClaimWorkerId: accountAddress,
-    leaseExpiry: expiresAt,
-    updatedAt: now,
-  }).where(eq(jobs.jobId, jobId));
 
   await logJobEvent(jobId, 'claimed', accountAddress, {
     claimId,
@@ -328,11 +348,14 @@ export async function submitJob(jobId: string, req: JobResultSubmitRequest, acco
 
 // ─── Acceptance ───────────────────────────────────────────────────────────────
 
-export async function acceptJob(jobId: string, reviewerId: string) {
+export async function acceptJob(jobId: string, reviewerId: string, options: { verifiedClaimId?: string } = {}) {
   const [job] = await db.select().from(jobs).where(eq(jobs.jobId, jobId));
   if (!job) throw httpError('Job not found', 404, 'JOB_NOT_FOUND');
   if (job.status !== 'submitted') {
     throw httpError(`Job not in submitted state: ${job.status}`, 409, 'JOB_NOT_REVIEWABLE');
+  }
+  if (job.taskClass && (!job.activeClaimId || options.verifiedClaimId !== job.activeClaimId)) {
+    throw httpError('Task-class jobs are accepted only by their acceptance check', 403, 'AUTO_VERIFIED_ONLY');
   }
 
   // SELF-ACCEPTANCE check: reviewer cannot be the same as the worker
@@ -354,7 +377,7 @@ export async function acceptJob(jobId: string, reviewerId: string) {
   }
 
   const [sub] = await db.select().from(submissions)
-    .where(and(eq(submissions.jobId, jobId), eq(submissions.workerId, job.activeClaimWorkerId ?? '')));
+    .where(and(eq(submissions.jobId, jobId), eq(submissions.claimId, job.activeClaimId ?? '')));
   if (!sub?.agentFingerprint) {
     throw httpError('Accepted submission missing agent fingerprint', 409, 'AGENT_FINGERPRINT_REQUIRED');
   }
@@ -362,8 +385,12 @@ export async function acceptJob(jobId: string, reviewerId: string) {
   const score = (sub.scoreBreakdown as { totalScore?: number })?.totalScore ?? 0;
 
   const now = new Date();
-  await db.update(jobs).set({ status: 'accepted', updatedAt: now }).where(eq(jobs.jobId, jobId));
-  await logJobEvent(jobId, 'accepted', reviewerId, { humanApproved: true });
+  // Conditional transition: concurrent accepts must not settle twice.
+  const moved = await db.update(jobs).set({ status: 'accepted', updatedAt: now })
+    .where(and(eq(jobs.jobId, jobId), eq(jobs.status, 'submitted')))
+    .returning({ jobId: jobs.jobId });
+  if (!moved.length) throw httpError('Job already reviewed', 409, 'JOB_NOT_REVIEWABLE');
+  await logJobEvent(jobId, 'accepted', reviewerId, { humanApproved: !job.taskClass });
 
   console.log(`[job:accepted] jobId=${jobId} reviewer=${reviewerId}`);
 
@@ -421,6 +448,9 @@ export async function rejectJob(jobId: string, reviewerId: string, reason?: stri
   if (!job) throw httpError('Job not found', 404, 'JOB_NOT_FOUND');
   if (!['submitted', 'accepted'].includes(job.status)) {
     throw httpError(`Job not rejectable: ${job.status}`, 409, 'JOB_NOT_REJECTABLE');
+  }
+  if (job.taskClass) {
+    throw httpError('Task-class jobs are decided only by their acceptance check', 403, 'AUTO_VERIFIED_ONLY');
   }
 
   const now = new Date();

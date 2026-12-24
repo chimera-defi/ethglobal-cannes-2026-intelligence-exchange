@@ -5,6 +5,7 @@ import { desc, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client';
 import { acceptedAttestations, agentSpendEvents, briefs, claims, ideas, ideaTokenReserves, jobs, milestones, submissions } from '../db/schema';
 import { claimJob, recordSpendEvent, submitJob, unclaimJob } from '../services/jobService';
+import { verifyAndSettle } from '../services/verifierService';
 import {
   JobClaimRequestSchema,
   JobResultSubmitRequestSchema,
@@ -291,6 +292,18 @@ export async function buildSkillMdResponse(jobId: string) {
   }
 
   const [milestone] = await db.select().from(milestones).where(eq(milestones.milestoneId, job.milestoneId));
+  if (job.taskClass) {
+    const check = job.acceptanceCheck as { command: string; files: Record<string, string>; editablePaths: string[] };
+    const body = [
+      `# Task ${jobId} (${job.taskClass})`,
+      `Verified automatically: \`${check.command}\` must exit 0.`,
+      `Submit one artifact URI \`data:application/json,<url-encoded {"files":{path:content}}>\` with status "completed" and a summary.`,
+      `You may only replace: ${check.editablePaths.join(', ')}`,
+      '## Files', JSON.stringify(check.files, null, 2),
+    ].join('\n\n');
+    return { response: new Response(body, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } }), status: 200 as const };
+  }
+
   const [brief] = await db.select().from(briefs).where(eq(briefs.briefId, job.briefId));
 
   const milestoneIdx = MILESTONE_ORDER.indexOf(job.milestoneType as typeof MILESTONE_ORDER[number]);
@@ -673,12 +686,24 @@ jobsRouter.post('/:jobId/submit', zValidator('json', JobResultSubmitRequestSchem
       );
     }
 
+    // Task-class jobs are verified and settled at once, with no human step.
+    const [job] = await db.select().from(jobs).where(eq(jobs.jobId, jobId));
+    const response = job?.taskClass && job.status === 'submitted'
+      ? {
+          ...result,
+          verification: await verifyAndSettle(jobId).catch((err) => {
+            console.error('[jobs:submit] verification failed to run', err);
+            return { outcome: 'inconclusive' as const, settlement: null, attestation: null };
+          }),
+        }
+      : result;
+
     // Store result in idempotency cache if key was provided
     if (idempotencyKey && result.submissionId) {
-      setIdempotencyResult(idempotencyKey, result.submissionId, result);
+      setIdempotencyResult(idempotencyKey, result.submissionId, response);
     }
 
-    return c.json(result);
+    return c.json(response);
   } catch (err: unknown) {
     const status = (err as { status?: number }).status ?? 500;
     const code = (err as { code?: string }).code ?? 'SUBMIT_FAILED';

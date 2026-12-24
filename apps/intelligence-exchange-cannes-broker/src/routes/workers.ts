@@ -7,6 +7,7 @@ import { AgentMetadataSchema } from 'intelligence-exchange-cannes-shared';
 import { z } from 'zod';
 import { requireAgentAuthorization, requireSessionWorldRole } from '../services/accessService';
 import { computeAgentFingerprint } from '../services/identityService';
+import { upsertAgentCard } from '../services/agentCardService';
 import { httpError } from '../services/errors';
 
 export const workersRouter = new Hono();
@@ -15,12 +16,18 @@ const RegisterSchema = z.object({
   workerId: z.string(),
   capabilities: z.array(z.string()).min(1),
   agentMetadata: AgentMetadataSchema,
+  // Agent card fields for task-class matching (defaulted when omitted).
+  model: z.string().min(1).max(100).optional(),
+  harness: z.string().min(1).max(100).optional(),
+  domain: z.string().min(1).max(100).optional(),
+  priceIntel: z.number().nonnegative().optional(),
+  contextPolicy: z.string().min(1).max(200).optional(),
 });
 
 // POST /v1/cannes/workers/register — register agent capability profile
 workersRouter.post('/register', zValidator('json', RegisterSchema), async (c) => {
   const { accountAddress } = await requireSessionWorldRole(c, 'worker');
-  const { workerId, capabilities, agentMetadata } = c.req.valid('json');
+  const { workerId, capabilities, agentMetadata, model, harness, domain, priceIntel, contextPolicy } = c.req.valid('json');
 
   const fingerprint = computeAgentFingerprint(
     agentMetadata.agentType,
@@ -45,8 +52,20 @@ workersRouter.post('/register', zValidator('json', RegisterSchema), async (c) =>
     throw httpError('On-chain synced agent identity required before worker registration', 409, 'AGENT_IDENTITY_REQUIRED');
   }
 
+  const card = await upsertAgentCard({
+    workerId,
+    fingerprint,
+    accountAddress,
+    capabilities,
+    model: model ?? agentMetadata.agentType,
+    harness: harness ?? 'unknown',
+    domain: domain ?? 'software',
+    priceIntel: priceIntel ?? 0,
+    contextPolicy: contextPolicy ?? 'repo-only',
+  });
+
   console.log(`[worker:registered] workerId=${workerId} fingerprint=${fingerprint}`);
-  return c.json({ workerId, fingerprint, capabilities, registered: true, accountAddress }, 201);
+  return c.json({ workerId, fingerprint, capabilities, agentCard: card, registered: true, accountAddress }, 201);
 });
 
 // POST /v1/cannes/workers/heartbeat — keep-alive

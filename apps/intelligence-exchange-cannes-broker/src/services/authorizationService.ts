@@ -26,9 +26,14 @@ export async function createOrUpdateAgentAuthorization(accountAddress: string, i
   ));
 
   const now = new Date();
+  const budgetScopeIntel = input.budgetScopeIntel ?? null;
+  const expiresAt = input.expiresAt ? new Date(input.expiresAt) : null;
+
   if (existing) {
     await db.update(agentAuthorizations).set({
       permissionScope: input.permissionScope,
+      budgetScopeIntel: budgetScopeIntel === null ? null : budgetScopeIntel.toFixed(8),
+      expiresAt,
       updatedAt: now,
       status: existing.onChainTokenId ? 'active' : 'pending_registration',
       agentType: input.agentType,
@@ -38,6 +43,8 @@ export async function createOrUpdateAgentAuthorization(accountAddress: string, i
     return {
       ...existing,
       permissionScope: input.permissionScope,
+      budgetScopeIntel,
+      expiresAt,
       updatedAt: now.toISOString(),
       status: existing.onChainTokenId ? 'active' : 'pending_registration',
       agentType: input.agentType,
@@ -54,6 +61,8 @@ export async function createOrUpdateAgentAuthorization(accountAddress: string, i
     agentVersion,
     role: input.role,
     permissionScope: input.permissionScope,
+    budgetScopeIntel: budgetScopeIntel === null ? null : budgetScopeIntel.toFixed(8),
+    expiresAt,
     status: 'pending_registration',
     createdAt: now,
     updatedAt: now,
@@ -67,6 +76,8 @@ export async function createOrUpdateAgentAuthorization(accountAddress: string, i
     agentVersion,
     role: input.role,
     permissionScope: input.permissionScope,
+    budgetScopeIntel,
+    expiresAt,
     status: 'pending_registration' as const,
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),

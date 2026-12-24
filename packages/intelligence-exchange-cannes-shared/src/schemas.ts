@@ -1,6 +1,18 @@
 import { z } from 'zod';
+import { TASK_CLASS_IDS } from './constants';
 
 // ─── Enums ───────────────────────────────────────────────────────────────────
+
+export const TaskClassIdSchema = z.enum(TASK_CLASS_IDS);
+const RelativePathSchema = z.string().max(200)
+  .regex(/^(?!.*(^|\/)\.\.?(\/|$))[A-Za-z0-9_][A-Za-z0-9_.-]*(\/[A-Za-z0-9_.-]+)*$/);
+export const AcceptanceCheckSchema = z.object({
+  type: z.literal('test_command'),
+  command: z.string().min(1).max(500),
+  // Poster-supplied fixture (including the test) and the only files a worker may replace.
+  files: z.record(RelativePathSchema, z.string().max(50_000)),
+  editablePaths: z.array(RelativePathSchema).min(1).max(20),
+});
 
 export const JobStateSchema = z.enum([
   'created',
@@ -130,6 +142,8 @@ export const AgentAuthorizationSchema = z.object({
   agentVersion: z.string().optional(),
   role: AgentRoleSchema,
   permissionScope: PermissionScopeSchema,
+  budgetScopeIntel: z.number().optional(),
+  expiresAt: z.string().datetime().optional(),
   status: AuthorizationStatusSchema,
   onChainTokenId: z.number().int().optional(),
   registrationTxHash: z.string().optional(),
@@ -447,8 +461,22 @@ export const AgentAuthorizationCreateRequestSchema = z.object({
   agentVersion: z.string().optional(),
   role: AgentRoleSchema,
   permissionScope: PermissionScopeSchema,
+  // Budget-scoped, time-boxed agent posters (role "poster" + permission "post_task").
+  budgetScopeIntel: z.number().positive().optional(),
+  expiresAt: z.string().datetime().optional(),
 });
 export type AgentAuthorizationCreateRequest = z.infer<typeof AgentAuthorizationCreateRequestSchema>;
+
+export const AgentTaskPostRequestSchema = z.object({
+  taskClassId: TaskClassIdSchema,
+  agentFingerprint: z.string().min(1),
+  title: z.string().min(1).max(200),
+  prompt: z.string().min(10).max(10_000),
+  acceptanceCheck: AcceptanceCheckSchema,
+  // Cents only: job budgets are stored with two decimals.
+  budgetCapIntel: z.number().min(0.01).multipleOf(0.01),
+});
+export type AgentTaskPostRequest = z.infer<typeof AgentTaskPostRequestSchema>;
 
 export const AgentAuthorizationSyncRequestSchema = ChainReceiptSyncSchema.omit({
   eventType: true,
