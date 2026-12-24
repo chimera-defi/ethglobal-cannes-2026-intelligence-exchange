@@ -395,6 +395,16 @@ export async function migrate() {
   await sql`ALTER TABLE agent_authorizations ADD COLUMN IF NOT EXISTS agentbook_registered_at TIMESTAMPTZ`;
   await sql`ALTER TABLE agent_authorizations ADD COLUMN IF NOT EXISTS budget_scope_intel NUMERIC(24,8)`;
   await sql`ALTER TABLE agent_authorizations ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS agent_class_reputation (
+      fingerprint TEXT NOT NULL, task_class TEXT NOT NULL, model TEXT NOT NULL, harness TEXT NOT NULL,
+      passed INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (fingerprint, task_class, model, harness)
+    )
+  `;
+  // schema.ts has had this column without a migration; submit fails on a fresh DB without it.
+  await sql`ALTER TABLE agent_identities ADD COLUMN IF NOT EXISTS consecutive_accepts INTEGER NOT NULL DEFAULT 0`;
   // Agent labor market: task-class fields on jobs.
   await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS task_class TEXT`;
   await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS acceptance_check JSONB`;

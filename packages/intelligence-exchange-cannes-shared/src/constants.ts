@@ -26,7 +26,12 @@ export const MILESTONE_ORDER = ['brief', 'tasks', 'scaffold', 'review'] as const
 // card must declare and the acceptance check. S1 ships exactly one class.
 export const TASK_CLASS_IDS = ['fix-failing-test'] as const;
 export type TaskClassId = typeof TASK_CLASS_IDS[number];
-export type AcceptanceCheck = { type: 'test_command'; command: string };
+export type AcceptanceCheck = {
+  type: 'test_command';
+  command: string;
+  files: Record<string, string>;
+  editablePaths: string[];
+};
 export type TaskClassDefinition = {
   taskClassId: TaskClassId;
   title: string;

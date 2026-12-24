@@ -4,6 +4,7 @@ import { httpError } from './errors';
 // Pure agent-labor-market logic (no DB): deterministic matching + poster scope.
 export type AgentCardView = {
   workerId: string;
+  accountAddress?: string | null;
   fingerprint: string;
   capabilities: string[];
   priceIntel: number;
@@ -18,7 +19,7 @@ export function rankEligibleWorkers(input: {
 }): AgentCardView[] {
   const poster = input.posterId.toLowerCase();
   return input.cards
-    .filter((card) => card.workerId.toLowerCase() !== poster)
+    .filter((card) => card.workerId.toLowerCase() !== poster && card.accountAddress?.toLowerCase() !== poster)
     .filter((card) => input.taskClass.requiredCapabilities.every((cap) => card.capabilities.includes(cap)))
     .sort((a, b) => a.priceIntel - b.priceIntel || a.workerId.localeCompare(b.workerId));
 }

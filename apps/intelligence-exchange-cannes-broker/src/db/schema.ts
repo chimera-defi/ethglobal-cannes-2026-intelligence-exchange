@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, numeric, integer, boolean, jsonb, uuid } from 'drizzle-orm/pg-core';
+import { primaryKey, pgTable, text, timestamp, numeric, integer, boolean, jsonb, uuid } from 'drizzle-orm/pg-core';
 
 // ─── Principal / Identity ──────────────────────────────────────────────────────
 
@@ -254,6 +254,16 @@ export const agentCards = pgTable('agent_cards', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const agentClassReputation = pgTable('agent_class_reputation', {
+  fingerprint: text('fingerprint').notNull(),
+  taskClass: text('task_class').notNull(),
+  model: text('model').notNull(),
+  harness: text('harness').notNull(),
+  passed: integer('passed').notNull().default(0),
+  failed: integer('failed').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.fingerprint, t.taskClass, t.model, t.harness] })]);
 
 export const agentkitUsageCounters = pgTable('agentkit_usage_counters', {
   endpoint: text('endpoint').notNull(),

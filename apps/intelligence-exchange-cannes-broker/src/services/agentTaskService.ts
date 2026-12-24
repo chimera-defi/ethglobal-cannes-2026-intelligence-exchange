@@ -1,8 +1,8 @@
 import { randomUUID } from 'crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { TASK_CLASS_REGISTRY, type AcceptanceCheck, type TaskClassId } from 'intelligence-exchange-cannes-shared';
 import { db } from '../db/client';
-import { agentAuthorizations, briefs, ideas, jobs, milestones } from '../db/schema';
+import { agentAuthorizations, briefs, ideas, ideaTokenReserves, jobs, milestones } from '../db/schema';
 import { httpError } from './errors';
 import { normalizeAccountAddress } from './identityService';
 import { logJobEvent } from './jobEvents';
@@ -45,6 +45,14 @@ export async function postAgentTask(input: {
   const budgetUsd = input.budgetCapIntel.toFixed(2);
 
   await db.transaction(async (tx) => {
+    // The budget scope is a total across all posts; the row lock serializes them.
+    await tx.select().from(agentAuthorizations)
+      .where(eq(agentAuthorizations.authorizationId, authorization.authorizationId)).for('update');
+    const [posted] = await tx.select({ total: sql<string>`COALESCE(SUM(${jobs.budgetCapIntel}), 0)` })
+      .from(jobs).where(eq(jobs.authorizationId, authorization.authorizationId));
+    if (Number(posted?.total ?? 0) + input.budgetCapIntel > Number(authorization.budgetScopeIntel) + 1e-9) {
+      throw httpError('Requested budget exceeds remaining authorization scope', 403, 'AUTHORIZATION_BUDGET_EXCEEDED');
+    }
     await reserveIntelFromBalance({
       accountAddress: posterId,
       amountIntel: input.budgetCapIntel,
@@ -53,6 +61,11 @@ export async function postAgentTask(input: {
       tx,
     });
     await tx.insert(ideas).values({ ideaId, posterId, title: input.title, prompt: input.prompt, budgetUsd, fundingStatus: 'funded', createdAt: now, updatedAt: now });
+    // Settlement pays out of the idea reserve; budgets here are INTEL at 1:1.
+    await tx.insert(ideaTokenReserves).values({
+      ideaId, posterId, avgMintPriceUsdPerIntel: '1',
+      intelReserved: input.budgetCapIntel.toFixed(8), createdAt: now, updatedAt: now,
+    });
     await tx.insert(briefs).values({
       briefId, ideaId, summary: `Task class ${taskClass.taskClassId}: ${input.title}`,
       acceptanceRubric: { taskClass: taskClass.taskClassId, acceptanceCheck: input.acceptanceCheck }, generatedAt: now,

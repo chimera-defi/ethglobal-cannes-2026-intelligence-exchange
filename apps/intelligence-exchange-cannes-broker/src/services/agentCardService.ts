@@ -52,6 +52,7 @@ export async function listAgentCards(): Promise<AgentCardView[]> {
   const cards = await db.select().from(agentCards);
   return cards.map((card) => ({
     workerId: card.workerId,
+    accountAddress: card.accountAddress,
     fingerprint: card.fingerprint,
     capabilities: Array.isArray(card.capabilities) ? card.capabilities as string[] : [],
     priceIntel: Number.parseFloat(card.priceIntel),
